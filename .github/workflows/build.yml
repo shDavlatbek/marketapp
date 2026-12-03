@@ -1,0 +1,101 @@
+# Builds the image and rolls it out.
+#
+#   new release with the .deb, or a change to the image -> build on GitHub's runners ->
+#   push to ghcr.io -> write the tag into k8s/kustomization.yaml -> Argo CD in the cluster
+#   notices the commit (within about 3 minutes) and replaces the pod.
+#
+# The app is not in Git. Its .deb is an asset of a release, and the newest release is used.
+name: Build
+
+on:
+  release:
+    types: [published]
+  push:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - startapp.sh
+      - .github/workflows/build.yml
+  workflow_dispatch:
+
+# One build at a time, in order
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # to commit the new tag
+  packages: write
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  IMAGE: ghcr.io/shdavlatbek/marketapp
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+        with:
+          # a release points at an older commit; the tag is written on main
+          ref: main
+
+      - name: Get the app from the newest release
+        id: app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          release=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)
+          if [ -z "$release" ]; then
+            echo "::notice::No release yet. Publish one with the .deb to build the image."
+            exit 0
+          fi
+          gh release download "$release" --repo "$GITHUB_REPOSITORY" --pattern '*.deb' --dir app
+          ls -l app
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push the image
+        id: image
+        if: steps.app.outputs.release != ''
+        env:
+          RELEASE: ${{ steps.app.outputs.release }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_RUN_NUMBER-$(git rev-parse --short=8 HEAD)"
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx build --push --provenance=false \
+            --tag "$IMAGE:$tag" \
+            --tag "$IMAGE:latest" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=$RELEASE" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            .
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Built \`$IMAGE:$tag\` with release $RELEASE" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Roll out
+        if: steps.image.outputs.tag != ''
+        env:
+          TAG: ${{ steps.image.outputs.tag }}
+        run: |
+          sed -i "s|newTag:.*|newTag: \"$TAG\"|" k8s/kustomization.yaml
+          # stop if the file no longer has the shape the line above expects
+          grep -q "newTag: \"$TAG\"" k8s/kustomization.yaml
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --all --message "Deploy $TAG"
+
+          # Someone may have pushed in the meantime
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            git pull --rebase origin main
+          done
+          exit 1

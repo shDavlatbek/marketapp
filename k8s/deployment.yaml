@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: marketapp
+spec:
+  replicas: 1
+  # The volume can be used by one pod at a time
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: marketapp
+  template:
+    metadata:
+      labels:
+        app: marketapp
+    spec:
+      # zara and makima have under 1 GB of memory
+      nodeSelector:
+        kubernetes.io/hostname: emilia
+      imagePullSecrets:
+        - name: ghcr
+      containers:
+        - name: marketapp
+          image: ghcr.io/shdavlatbek/marketapp
+          env:
+            - name: TZ
+              value: Asia/Tashkent
+            # Start the app again if it closes or crashes
+            - name: KEEP_APP_RUNNING
+              value: "1"
+            - name: DARK_MODE
+              value: "1"
+            # HTTPS with a self-signed certificate; the login page needs it
+            - name: SECURE_CONNECTION
+              value: "1"
+            - name: WEB_AUTHENTICATION
+              value: "1"
+            - name: WEB_AUTHENTICATION_USERNAME
+              value: admin
+            - name: WEB_AUTHENTICATION_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: marketapp-auth
+                  key: password
+          ports:
+            - name: web
+              containerPort: 5800
+          readinessProbe:
+            tcpSocket:
+              port: web
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              memory: 2Gi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: shm
+              mountPath: /dev/shm
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: marketapp-config
+        # Chromium needs more than the default 64 MB of /dev/shm
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 512Mi

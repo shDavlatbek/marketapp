@@ -1,0 +1,30 @@
+# Argo CD deploys k8s/ of this repository to the namespace marketapp.
+# Kept out of topup-infra on purpose. Applied by hand once, on emilia:
+#   sudo k3s kubectl apply -f argocd/marketapp.yaml
+# Argo CD reads the repository with the deploy key in the secret argocd/marketapp-ssh.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: marketapp
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:shDavlatbek/marketapp.git
+    targetRevision: main
+    path: k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: marketapp
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m

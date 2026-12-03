@@ -1,0 +1,9 @@
+# No other pod may connect to the app. kubectl port-forward still works: it connects
+# from inside the pod.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: marketapp-deny-ingress
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]

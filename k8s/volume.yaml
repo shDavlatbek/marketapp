@@ -1,0 +1,14 @@
+# The app's home (/config): accounts, maFiles, settings.
+# Argo CD never deletes it, even if this file is removed.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: marketapp-config
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi

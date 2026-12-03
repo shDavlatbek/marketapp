@@ -1,3 +1,4 @@
 *
 !app/*.deb
 !startapp.sh
+!machine-id.sh

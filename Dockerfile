@@ -17,5 +17,6 @@ RUN mkdir -p /config/log \
     && rm -rf /var/lib/apt/lists/* /tmp/app /config/log
 
 COPY --chmod=755 startapp.sh /startapp.sh
+COPY --chmod=755 machine-id.sh /etc/cont-init.d/56-machine-id.sh
 
 RUN set-cont-env APP_NAME "MarketApp"

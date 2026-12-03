@@ -12,10 +12,11 @@ on:
     types: [published]
   push:
     branches: [main]
-    paths:
-      - Dockerfile
-      - startapp.sh
-      - .github/workflows/build.yml
+    # only changes to the image, not the tag commits of this workflow
+    paths-ignore:
+      - k8s/**
+      - argocd/**
+      - README.md
   workflow_dispatch:
 
 # One build at a time, in order

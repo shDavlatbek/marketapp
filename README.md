@@ -31,7 +31,8 @@ done, Argo CD replaces the pod within about 3 minutes.
 
 ## How it is deployed
 
-- `Dockerfile` and `startapp.sh`: the image.
+- `Dockerfile`, `startapp.sh` and `machine-id.sh`: the image. The machine id is kept on the
+  volume, so a new image is not a new computer to the app or to Steam.
 - `.github/workflows/build.yml`: builds the image on GitHub's runners, pushes it to
   `ghcr.io/shdavlatbek/marketapp` and writes its tag into `k8s/kustomization.yaml`.
 - `k8s/`: what Argo CD applies to the namespace `marketapp`. The pod runs on emilia only.

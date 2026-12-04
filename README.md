@@ -20,6 +20,16 @@ The app keeps its data (accounts, maFiles, settings) in `/config`, on the volume
 `marketapp-config` on emilia's disk. It survives restarts and new versions, but nothing backs
 it up, so keep your own copy of the maFiles.
 
+## Add maFiles
+
+1. Open the app as above.
+2. Open the panel on the left edge of the page and choose the file manager. It shows only
+   `/config/mafiles`. Upload the `.maFile` files there.
+3. In MarketApp, add the account and pick its maFile from `/config/mafiles` in the file dialog.
+
+The folder is on the volume, so the files stay after restarts. Delete them there once they are
+imported if you don't want two copies.
+
 ## Update the app
 
 Download the Linux `.deb` from https://market.csgo.com/en/download and publish it as a release:

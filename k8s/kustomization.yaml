@@ -8,4 +8,4 @@ resources:
 images:
   # The Build workflow writes the tag of each new image here
   - name: ghcr.io/shdavlatbek/marketapp
-    newTag: "8-9ffed6bd"
+    newTag: "9-cfd4e21c"
